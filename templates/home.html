@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home - File Transfer</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f7fb;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 2.5rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+        }
+        h1 {
+            color: #333333;
+            margin-top: 0;
+            margin-bottom: 1rem;
+        }
+        p {
+            color: #666666;
+            font-size: 1.1rem;
+            margin-bottom: 2rem;
+        }
+        .btn {
+            display: inline-block;
+            background-color: #4a90e2;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: background-color 0.2s;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        .btn:hover {
+            background-color: #357abd;
+        }
+        .btn-logout {
+            background-color: #e0e0e0;
+            color: #333333;
+        }
+        .btn-logout:hover {
+            background-color: #d0d0d0;
+        }
+        form {
+            display: inline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>File Transfer Dashboard</h1>
+        {% if user.is_authenticated %}
+            <p>Welcome back, <strong>{{ user.username }}</strong>!</p>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-logout">Log Out</button>
+            </form>
+        {% else %}
+            <p>You are not logged in.</p>
+            <a href="{% url 'login' %}" class="btn" style="margin-right: 10px;">Log In</a>
+            <a href="{% url 'signup' %}" class="btn btn-logout">Sign Up</a>
+        {% endif %}
+    </div>
+</body>
+</html>
