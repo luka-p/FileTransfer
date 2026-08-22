@@ -273,6 +273,9 @@
 
                     if (data.type === "file_available") {
                         addRemoteFile(data);
+                    } else if (data.type === "stop_sharing") {
+                        const element = document.getElementById(`remote-${data.fileId}`);
+                        if (element) element.remove();
                     } else if (data.type === "request_files") {
                         // Send all our available files to the new peer
                         for (const fileId in localFiles) {
@@ -326,6 +329,10 @@
 
                 function handleFileSelection(file) {
                     if (!file) return;
+                    if (file.size === 0) {
+                        alert("Empty files or folders are not supported for P2P transfer.");
+                        return;
+                    }
 
                     const fileId = 'file_' + Math.random().toString(36).substring(2, 15);
                     localFiles[fileId] = file;
@@ -336,8 +343,8 @@
                     item.className = "file-item";
                     item.id = `local-${fileId}`;
                     item.innerHTML = `
-                        <div class="file-info" style="width: 100%;">
-                            <div class="flex-row">
+                        <div class="file-info" style="flex-grow: 1; margin-right: 1.5rem;">
+                            <div class="flex-row" style="justify-content: flex-start; gap: 0.5rem; align-items: center;">
                                 <span class="file-name">${file.name}</span>
                                 <span class="badge badge-info">Sharing</span>
                             </div>
@@ -346,6 +353,7 @@
                                 <div class="progress-bar" id="progress-bar-${fileId}"></div>
                             </div>
                         </div>
+                        <button class="btn btn-secondary" style="padding: 0.5rem 1.2rem; font-size: 0.9rem;" onclick="stopSharing('${fileId}')">Stop</button>
                     `;
                     list.appendChild(item);
 
@@ -554,6 +562,17 @@
                         }));
                     }
                 });
+
+                function stopSharing(fileId) {
+                    delete localFiles[fileId];
+                    const element = document.getElementById(`local-${fileId}`);
+                    if (element) element.remove();
+                    socket.send(JSON.stringify({
+                        type: "stop_sharing",
+                        fileId: fileId,
+                        senderId: myClientId
+                    }));
+                }
             </script>
         {% else %}
             <p class="subtitle">Please log in or create an account to share files directly between your devices.</p>
