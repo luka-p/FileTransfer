@@ -3,79 +3,564 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Home - File Transfer</title>
+    <title>Dashboard - P2P File Transfer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --success: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --danger: #ef4444;
+        }
+
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f5f7fb;
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
             margin: 0;
             padding: 0;
             display: flex;
             justify-content: center;
             align-items: center;
-            height: 100vh;
+            min-height: 100vh;
         }
+
         .container {
-            background-color: #ffffff;
-            padding: 2.5rem;
-            border-radius: 12px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(16px);
+            padding: 3rem;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
             text-align: center;
-            max-width: 500px;
-            width: 100%;
+            max-width: 600px;
+            width: 90%;
+            margin: 20px;
         }
+
         h1 {
-            color: #333333;
+            font-size: 2.2rem;
+            font-weight: 700;
             margin-top: 0;
-            margin-bottom: 1rem;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, #60a5fa, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
-        p {
-            color: #666666;
-            font-size: 1.1rem;
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1rem;
             margin-bottom: 2rem;
         }
+
         .btn {
             display: inline-block;
-            background-color: #4a90e2;
+            background-color: var(--primary);
             color: white;
-            padding: 0.75rem 1.5rem;
-            border-radius: 6px;
+            padding: 0.8rem 2rem;
+            border-radius: 12px;
             text-decoration: none;
             font-weight: 600;
-            transition: background-color 0.2s;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             border: none;
             cursor: pointer;
             font-size: 1rem;
+            box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);
         }
+
         .btn:hover {
-            background-color: #357abd;
+            background-color: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.6);
         }
-        .btn-logout {
-            background-color: #e0e0e0;
-            color: #333333;
+
+        .btn-secondary {
+            background-color: rgba(148, 163, 184, 0.1);
+            color: var(--text-main);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: none;
         }
-        .btn-logout:hover {
-            background-color: #d0d0d0;
+
+        .btn-secondary:hover {
+            background-color: rgba(148, 163, 184, 0.2);
+            box-shadow: none;
         }
-        form {
-            display: inline;
+
+        /* File Transfer Area */
+        .transfer-section {
+            margin-top: 2rem;
+            text-align: left;
+        }
+
+        .drop-zone {
+            border: 2px dashed rgba(59, 130, 246, 0.4);
+            border-radius: 16px;
+            padding: 2.5rem;
+            text-align: center;
+            background: rgba(30, 41, 59, 0.3);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 2rem;
+        }
+
+        .drop-zone.dragover {
+            border-color: var(--primary);
+            background: rgba(59, 130, 246, 0.1);
+        }
+
+        .drop-zone p {
+            margin: 0;
+            color: var(--text-muted);
+        }
+
+        .drop-zone span {
+            color: var(--primary);
+            font-weight: 500;
+        }
+
+        .file-list {
+            margin-bottom: 2rem;
+        }
+
+        .file-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--card-border);
+            padding: 1rem;
+            border-radius: 12px;
+            margin-bottom: 0.75rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease;
+        }
+
+        .file-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .file-name {
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+
+        .file-size {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 0.2rem;
+        }
+
+        /* Progress styles */
+        .progress-container {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 0.5rem;
+            display: none;
+        }
+
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            background: var(--success);
+            transition: width 0.1s linear;
+        }
+
+        .badge {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 6px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge-info {
+            background: rgba(59, 130, 246, 0.15);
+            color: #60a5fa;
+        }
+
+        .badge-success {
+            background: rgba(16, 185, 129, 0.15);
+            color: #34d399;
+        }
+
+        .badge-warn {
+            background: rgba(245, 158, 11, 0.15);
+            color: #fbbf24;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .flex-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>File Transfer Dashboard</h1>
+        <h1>P2P File Transfer</h1>
+        
         {% if user.is_authenticated %}
-            <p>Welcome back, <strong>{{ user.username }}</strong>!</p>
-            <form method="post" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-logout">Log Out</button>
-            </form>
+            <div class="flex-row" style="margin-bottom: 2rem; border-bottom: 1px solid var(--card-border); padding-bottom: 1rem;">
+                <div>
+                    <span style="font-size: 0.9rem; color: var(--text-muted);">Signed in as:</span>
+                    <strong style="display: block; font-size: 1.1rem;">{{ user.username }}</strong>
+                </div>
+                <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-secondary" style="padding: 0.5rem 1.2rem; font-size: 0.9rem;">Log Out</button>
+                </form>
+            </div>
+
+            <div class="transfer-section">
+                <!-- Drop Zone -->
+                <div class="drop-zone" id="dropZone">
+                    <p>Drag and drop your file here, or <span>browse</span></p>
+                    <input type="file" id="fileInput" class="hidden">
+                </div>
+
+                <!-- Active Shared Files (Offered by this device) -->
+                <h3>Active Files on this Device</h3>
+                <div class="file-list" id="localFileList">
+                    <!-- Dynamic local files -->
+                </div>
+
+                <!-- Available Files (Offered by other devices) -->
+                <h3>Available on Other Devices</h3>
+                <div class="file-list" id="remoteFileList">
+                    <!-- Dynamic remote files -->
+                </div>
+            </div>
+            
+            <script>
+                // Generate a unique identifier for this client session
+                const myClientId = 'client_' + Math.random().toString(36).substring(2, 15);
+                const localFiles = {}; // fileId -> File Object
+                const activeConnections = {}; // peerId -> RTCPeerConnection
+
+                // Establish Websocket signaling channel
+                const wsScheme = window.location.protocol === "https:" ? "wss" : "ws";
+                const wsUrl = `${wsScheme}://${window.location.host}/ws/transfer/`;
+                const socket = new WebSocket(wsUrl);
+
+                socket.onopen = () => {
+                    console.log("WebSocket connected. Client ID:", myClientId);
+                    socket.send(JSON.stringify({
+                        type: "request_files",
+                        senderId: myClientId
+                    }));
+                };
+
+                socket.onmessage = async (event) => {
+                    const data = JSON.parse(event.data);
+                    
+                    // Ignore messages broadcast by ourselves
+                    if (data.senderId === myClientId) return;
+
+                    if (data.type === "file_available") {
+                        addRemoteFile(data);
+                    } else if (data.type === "request_files") {
+                        // Send all our available files to the new peer
+                        for (const fileId in localFiles) {
+                            const file = localFiles[fileId];
+                            socket.send(JSON.stringify({
+                                type: "file_available",
+                                fileId: fileId,
+                                name: file.name,
+                                size: file.size,
+                                senderId: myClientId
+                            }));
+                        }
+                    } else if (data.type === "peer_disconnect") {
+                        removeRemoteFilesFromPeer(data.senderId);
+                    } else if (data.type === "webrtc_signal" && data.targetId === myClientId) {
+                        await handleSignaling(data);
+                    }
+                };
+
+                // Drop zone event listeners
+                const dropZone = document.getElementById("dropZone");
+                const fileInput = document.getElementById("fileInput");
+
+                dropZone.onclick = () => fileInput.click();
+                fileInput.onchange = (e) => handleFileSelection(e.target.files[0]);
+
+                dropZone.ondragover = (e) => {
+                    e.preventDefault();
+                    dropZone.classList.add("dragover");
+                };
+
+                dropZone.ondragleave = () => {
+                    dropZone.classList.remove("dragover");
+                };
+
+                dropZone.ondrop = (e) => {
+                    e.preventDefault();
+                    dropZone.classList.remove("dragover");
+                    if (e.dataTransfer.files.length > 0) {
+                        handleFileSelection(e.dataTransfer.files[0]);
+                    }
+                };
+
+                function formatBytes(bytes) {
+                    if (bytes === 0) return '0 Bytes';
+                    const k = 1024;
+                    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+                    const i = Math.floor(Math.log(bytes) / Math.log(k));
+                    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+                }
+
+                function handleFileSelection(file) {
+                    if (!file) return;
+
+                    const fileId = 'file_' + Math.random().toString(36).substring(2, 15);
+                    localFiles[fileId] = file;
+
+                    // Render in local files list
+                    const list = document.getElementById("localFileList");
+                    const item = document.createElement("div");
+                    item.className = "file-item";
+                    item.id = `local-${fileId}`;
+                    item.innerHTML = `
+                        <div class="file-info" style="width: 100%;">
+                            <div class="flex-row">
+                                <span class="file-name">${file.name}</span>
+                                <span class="badge badge-info">Sharing</span>
+                            </div>
+                            <span class="file-size">${formatBytes(file.size)}</span>
+                            <div class="progress-container" id="progress-container-${fileId}">
+                                <div class="progress-bar" id="progress-bar-${fileId}"></div>
+                            </div>
+                        </div>
+                    `;
+                    list.appendChild(item);
+
+                    // Broadcast file availability to other devices
+                    socket.send(JSON.stringify({
+                        type: "file_available",
+                        fileId: fileId,
+                        name: file.name,
+                        size: file.size,
+                        senderId: myClientId
+                    }));
+                }
+
+                function addRemoteFile(data) {
+                    const list = document.getElementById("remoteFileList");
+                    
+                    // Avoid duplicate listings
+                    if (document.getElementById(`remote-${data.fileId}`)) return;
+
+                    const item = document.createElement("div");
+                    item.className = "file-item";
+                    item.id = `remote-${data.fileId}`;
+                    item.dataset.senderId = data.senderId;
+                    item.innerHTML = `
+                        <div class="file-info" style="flex-grow: 1; margin-right: 1.5rem;">
+                            <span class="file-name">${data.name}</span>
+                            <span class="file-size">${formatBytes(data.size)}</span>
+                            <div class="progress-container" id="progress-container-${data.fileId}">
+                                <div class="progress-bar" id="progress-bar-${data.fileId}"></div>
+                            </div>
+                        </div>
+                        <button class="btn" onclick="startDownload('${data.senderId}', '${data.fileId}', '${data.name}', ${data.size})">Download</button>
+                    `;
+                    list.appendChild(item);
+                }
+
+                async function startDownload(senderId, fileId, fileName, fileSize) {
+                    // Update UI download state
+                    const progressContainer = document.getElementById(`progress-container-${fileId}`);
+                    const progressBar = document.getElementById(`progress-bar-${fileId}`);
+                    progressContainer.style.display = "block";
+
+                    const pc = new RTCPeerConnection({
+                        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+                    });
+                    activeConnections[senderId] = pc;
+
+                    // Create WebRTC Data Channel
+                    const dataChannel = pc.createDataChannel("fileTransfer");
+                    let receivedChunks = [];
+                    let receivedSize = 0;
+
+                    dataChannel.onmessage = (event) => {
+                        if (typeof event.data === 'string' && event.data === 'EOF') {
+                            // Download complete
+                            const fileBlob = new Blob(receivedChunks);
+                            const downloadUrl = URL.createObjectURL(fileBlob);
+                            
+                            const a = document.createElement('a');
+                            a.href = downloadUrl;
+                            a.download = fileName;
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            
+                            // Reset state
+                            progressContainer.style.display = "none";
+                            progressBar.style.width = "0%";
+                            receivedChunks = [];
+                        } else {
+                            receivedChunks.push(event.data);
+                            receivedSize += event.data.byteLength;
+                            const percentage = ((receivedSize / fileSize) * 100).toFixed(0);
+                            progressBar.style.width = `${percentage}%`;
+                        }
+                    };
+
+                    pc.onicecandidate = (event) => {
+                        if (event.candidate) {
+                            socket.send(JSON.stringify({
+                                type: "webrtc_signal",
+                                targetId: senderId,
+                                senderId: myClientId,
+                                fileId: fileId,
+                                candidate: event.candidate
+                            }));
+                        }
+                    };
+
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+
+                    socket.send(JSON.stringify({
+                        type: "webrtc_signal",
+                        targetId: senderId,
+                        senderId: myClientId,
+                        fileId: fileId,
+                        sdp: pc.localDescription
+                    }));
+                }
+
+                async function handleSignaling(data) {
+                    let pc = activeConnections[data.senderId];
+
+                    if (!pc) {
+                        pc = new RTCPeerConnection({
+                            iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+                        });
+                        activeConnections[data.senderId] = pc;
+
+                        pc.onicecandidate = (event) => {
+                            if (event.candidate) {
+                                socket.send(JSON.stringify({
+                                    type: "webrtc_signal",
+                                    targetId: data.senderId,
+                                    senderId: myClientId,
+                                    fileId: data.fileId,
+                                    candidate: event.candidate
+                                }));
+                            }
+                        };
+
+                        pc.ondatachannel = (event) => {
+                            const dataChannel = event.channel;
+                            dataChannel.onopen = () => {
+                                const file = localFiles[data.fileId];
+                                const CHUNK_SIZE = 16384;
+                                const fileReader = new FileReader();
+                                let offset = 0;
+
+                                const progressContainer = document.getElementById(`progress-container-${data.fileId}`);
+                                const progressBar = document.getElementById(`progress-bar-${data.fileId}`);
+                                if (progressContainer) progressContainer.style.display = "block";
+
+                                function readNextChunk() {
+                                    const slice = file.slice(offset, offset + CHUNK_SIZE);
+                                    fileReader.readAsArrayBuffer(slice);
+                                }
+
+                                fileReader.onload = (e) => {
+                                    dataChannel.send(e.target.result);
+                                    offset += e.target.result.byteLength;
+
+                                    if (progressBar) {
+                                        const percentage = ((offset / file.size) * 100).toFixed(0);
+                                        progressBar.style.width = `${percentage}%`;
+                                    }
+
+                                    if (offset < file.size) {
+                                        if (dataChannel.bufferedAmount > 16 * 1024 * 1024) {
+                                            dataChannel.onbufferedamountlow = () => {
+                                                dataChannel.onbufferedamountlow = null;
+                                                readNextChunk();
+                                            };
+                                        } else {
+                                            readNextChunk();
+                                        }
+                                    } else {
+                                        dataChannel.send("EOF");
+                                        setTimeout(() => {
+                                            if (progressContainer) progressContainer.style.display = "none";
+                                            if (progressBar) progressBar.style.width = "0%";
+                                        }, 1000);
+                                    }
+                                };
+
+                                readNextChunk();
+                            };
+                        };
+                    }
+
+                    if (data.sdp) {
+                        await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+                        if (data.sdp.type === 'offer') {
+                            const answer = await pc.createAnswer();
+                            await pc.setLocalDescription(answer);
+                            socket.send(JSON.stringify({
+                                type: "webrtc_signal",
+                                targetId: data.senderId,
+                                senderId: myClientId,
+                                fileId: data.fileId,
+                                sdp: pc.localDescription
+                            }));
+                        }
+                    } else if (data.candidate) {
+                        await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+                    }
+                }
+
+                function removeRemoteFilesFromPeer(peerId) {
+                    const list = document.getElementById("remoteFileList");
+                    const items = list.getElementsByClassName("file-item");
+                    for (let i = items.length - 1; i >= 0; i--) {
+                        const item = items[i];
+                        if (item.dataset.senderId === peerId) {
+                            item.remove();
+                        }
+                    }
+                }
+
+                window.addEventListener("beforeunload", () => {
+                    if (socket && socket.readyState === WebSocket.OPEN) {
+                        socket.send(JSON.stringify({
+                            type: "peer_disconnect",
+                            senderId: myClientId
+                        }));
+                    }
+                });
+            </script>
         {% else %}
-            <p>You are not logged in.</p>
-            <a href="{% url 'login' %}" class="btn" style="margin-right: 10px;">Log In</a>
-            <a href="{% url 'signup' %}" class="btn btn-logout">Sign Up</a>
+            <p class="subtitle">Please log in or create an account to share files directly between your devices.</p>
+            <a href="{% url 'login' %}" class="btn" style="margin-right: 15px;">Log In</a>
+            <a href="{% url 'signup' %}" class="btn btn-secondary">Sign Up</a>
         {% endif %}
     </div>
 </body>
 </html>
+
