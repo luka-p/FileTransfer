@@ -214,33 +214,44 @@
     <div class="container">
         <h1>P2P File Transfer</h1>
         
-        {% if user.is_authenticated %}
+        {% if user.is_authenticated or request.GET.room %}
             <div class="flex-row" style="margin-bottom: 2rem; border-bottom: 1px solid var(--card-border); padding-bottom: 1rem;">
                 <div>
-                    <span style="font-size: 0.9rem; color: var(--text-muted);">Signed in as:</span>
-                    <strong style="display: block; font-size: 1.1rem;">{{ user.username }}</strong>
+                    {% if user.is_authenticated %}
+                        <span style="font-size: 0.9rem; color: var(--text-muted);">Signed in as:</span>
+                        <strong style="display: block; font-size: 1.1rem;">{{ user.username }}</strong>
+                    {% else %}
+                        <span style="font-size: 0.9rem; color: var(--text-muted);">Visitor Mode:</span>
+                        <strong style="display: block; font-size: 1.1rem;">Anonymous Downloader</strong>
+                    {% endif %}
                 </div>
-                <form method="post" action="{% url 'logout' %}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-secondary" style="padding: 0.5rem 1.2rem; font-size: 0.9rem;">Log Out</button>
-                </form>
+                {% if user.is_authenticated %}
+                    <form method="post" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-secondary" style="padding: 0.5rem 1.2rem; font-size: 0.9rem;">Log Out</button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'login' %}" class="btn btn-secondary" style="padding: 0.5rem 1.2rem; font-size: 0.9rem;">Log In</a>
+                {% endif %}
             </div>
 
             <div class="transfer-section">
-                <!-- Drop Zone -->
-                <div class="drop-zone" id="dropZone">
-                    <p>Drag and drop your file here, or <span>browse</span></p>
-                    <input type="file" id="fileInput" class="hidden">
-                </div>
+                <!-- Drop Zone (Only for authenticated sharing users) -->
+                {% if user.is_authenticated %}
+                    <div class="drop-zone" id="dropZone">
+                        <p>Drag and drop your file here, or <span>browse</span></p>
+                        <input type="file" id="fileInput" class="hidden">
+                    </div>
 
-                <!-- Active Shared Files (Offered by this device) -->
-                <h3>Active Files on this Device</h3>
-                <div class="file-list" id="localFileList">
-                    <!-- Dynamic local files -->
-                </div>
+                    <!-- Active Shared Files (Offered by this device) -->
+                    <h3>Active Files on this Device</h3>
+                    <div class="file-list" id="localFileList">
+                        <!-- Dynamic local files -->
+                    </div>
+                {% endif %}
 
                 <!-- Available Files (Offered by other devices) -->
-                <h3>Available on Other Devices</h3>
+                <h3>{% if request.GET.room %}Shared Files to Download{% else %}Available on Other Devices{% endif %}</h3>
                 <div class="file-list" id="remoteFileList">
                     <!-- Dynamic remote files -->
                 </div>
@@ -249,19 +260,27 @@
             <script>
                 // Generate a unique identifier for this client session
                 const myClientId = 'client_' + Math.random().toString(36).substring(2, 15);
-                const localFiles = {}; // fileId -> File Object
+                const localFiles = {}; // fileId -> { file: File, room: String|null }
                 const activeConnections = {}; // peerId -> RTCPeerConnection
+
+                // Parse room parameter from URL query params
+                const urlParams = new URLSearchParams(window.location.search);
+                const roomParam = urlParams.get('room');
 
                 // Establish Websocket signaling channel
                 const wsScheme = window.location.protocol === "https:" ? "wss" : "ws";
-                const wsUrl = `${wsScheme}://${window.location.host}/ws/transfer/`;
+                let wsUrl = `${wsScheme}://${window.location.host}/ws/transfer/`;
+                if (roomParam) {
+                    wsUrl += `?room=${encodeURIComponent(roomParam)}`;
+                }
                 const socket = new WebSocket(wsUrl);
 
                 socket.onopen = () => {
-                    console.log("WebSocket connected. Client ID:", myClientId);
+                    console.log("WebSocket connected. Client ID:", myClientId, "Room:", roomParam);
                     socket.send(JSON.stringify({
                         type: "request_files",
-                        senderId: myClientId
+                        senderId: myClientId,
+                        room: roomParam || undefined
                     }));
                 };
 
@@ -279,14 +298,18 @@
                     } else if (data.type === "request_files") {
                         // Send all our available files to the new peer
                         for (const fileId in localFiles) {
-                            const file = localFiles[fileId];
-                            socket.send(JSON.stringify({
-                                type: "file_available",
-                                fileId: fileId,
-                                name: file.name,
-                                size: file.size,
-                                senderId: myClientId
-                            }));
+                            const fileInfo = localFiles[fileId];
+                            // Only reply if the file is shared in this room (or if we are in general user room and no room was requested)
+                            if (!data.room || fileInfo.room === data.room) {
+                                socket.send(JSON.stringify({
+                                    type: "file_available",
+                                    fileId: fileId,
+                                    name: fileInfo.file.name,
+                                    size: fileInfo.file.size,
+                                    senderId: myClientId,
+                                    room: data.room
+                                }));
+                            }
                         }
                     } else if (data.type === "peer_disconnect") {
                         removeRemoteFilesFromPeer(data.senderId);
@@ -299,25 +322,27 @@
                 const dropZone = document.getElementById("dropZone");
                 const fileInput = document.getElementById("fileInput");
 
-                dropZone.onclick = () => fileInput.click();
-                fileInput.onchange = (e) => handleFileSelection(e.target.files[0]);
+                if (dropZone && fileInput) {
+                    dropZone.onclick = () => fileInput.click();
+                    fileInput.onchange = (e) => handleFileSelection(e.target.files[0]);
 
-                dropZone.ondragover = (e) => {
-                    e.preventDefault();
-                    dropZone.classList.add("dragover");
-                };
+                    dropZone.ondragover = (e) => {
+                        e.preventDefault();
+                        dropZone.classList.add("dragover");
+                    };
 
-                dropZone.ondragleave = () => {
-                    dropZone.classList.remove("dragover");
-                };
+                    dropZone.ondragleave = () => {
+                        dropZone.classList.remove("dragover");
+                    };
 
-                dropZone.ondrop = (e) => {
-                    e.preventDefault();
-                    dropZone.classList.remove("dragover");
-                    if (e.dataTransfer.files.length > 0) {
-                        handleFileSelection(e.dataTransfer.files[0]);
-                    }
-                };
+                    dropZone.ondrop = (e) => {
+                        e.preventDefault();
+                        dropZone.classList.remove("dragover");
+                        if (e.dataTransfer.files.length > 0) {
+                            handleFileSelection(e.dataTransfer.files[0]);
+                        }
+                    };
+                }
 
                 function formatBytes(bytes) {
                     if (bytes === 0) return '0 Bytes';
@@ -335,27 +360,35 @@
                     }
 
                     const fileId = 'file_' + Math.random().toString(36).substring(2, 15);
-                    localFiles[fileId] = file;
+                    localFiles[fileId] = { file: file, room: null };
 
                     // Render in local files list
                     const list = document.getElementById("localFileList");
-                    const item = document.createElement("div");
-                    item.className = "file-item";
-                    item.id = `local-${fileId}`;
-                    item.innerHTML = `
-                        <div class="file-info" style="flex-grow: 1; margin-right: 1.5rem;">
-                            <div class="flex-row" style="justify-content: flex-start; gap: 0.5rem; align-items: center;">
-                                <span class="file-name">${file.name}</span>
-                                <span class="badge badge-info">Sharing</span>
+                    if (list) {
+                        const item = document.createElement("div");
+                        item.className = "file-item";
+                        item.id = `local-${fileId}`;
+                        item.innerHTML = `
+                            <div class="file-info" style="flex-grow: 1; margin-right: 1.5rem;">
+                                <div class="flex-row" style="justify-content: flex-start; gap: 0.5rem; align-items: center;">
+                                    <span class="file-name">${file.name}</span>
+                                    <span class="badge badge-info">Sharing</span>
+                                </div>
+                                <span class="file-size">${formatBytes(file.size)}</span>
+                                <div class="progress-container" id="progress-container-${fileId}">
+                                    <div class="progress-bar" id="progress-bar-${fileId}"></div>
+                                </div>
+                                <div id="share-link-container-${fileId}" style="margin-top: 0.5rem; display: none;">
+                                    <input type="text" id="share-link-input-${fileId}" readonly style="background: rgba(0,0,0,0.2); border: 1px solid var(--card-border); color: var(--text-main); padding: 0.25rem 0.5rem; border-radius: 6px; font-size: 0.8rem; width: 80%; max-width: 300px;">
+                                </div>
                             </div>
-                            <span class="file-size">${formatBytes(file.size)}</span>
-                            <div class="progress-container" id="progress-container-${fileId}">
-                                <div class="progress-bar" id="progress-bar-${fileId}"></div>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <button class="btn btn-secondary" style="padding: 0.5rem 1.2rem; font-size: 0.9rem;" onclick="copyShareLink('${fileId}')" id="copy-btn-${fileId}">Copy Link</button>
+                                <button class="btn btn-secondary" style="padding: 0.5rem 1.2rem; font-size: 0.9rem;" onclick="stopSharing('${fileId}')">Stop</button>
                             </div>
-                        </div>
-                        <button class="btn btn-secondary" style="padding: 0.5rem 1.2rem; font-size: 0.9rem;" onclick="stopSharing('${fileId}')">Stop</button>
-                    `;
-                    list.appendChild(item);
+                        `;
+                        list.appendChild(item);
+                    }
 
                     // Broadcast file availability to other devices
                     socket.send(JSON.stringify({
@@ -365,6 +398,59 @@
                         size: file.size,
                         senderId: myClientId
                     }));
+                }
+
+                function copyShareLink(fileId) {
+                    let roomName = localFiles[fileId].room;
+                    if (!roomName) {
+                        roomName = 'share_' + Math.random().toString(36).substring(2, 15);
+                        localFiles[fileId].room = roomName;
+                        
+                        // Join the new room
+                        socket.send(JSON.stringify({
+                            type: "join_room",
+                            room: roomName
+                        }));
+
+                        // Broadcast availability of this file inside the new room
+                        const file = localFiles[fileId].file;
+                        socket.send(JSON.stringify({
+                            type: "file_available",
+                            fileId: fileId,
+                            name: file.name,
+                            size: file.size,
+                            senderId: myClientId,
+                            room: roomName
+                        }));
+                    }
+
+                    const shareUrl = `${window.location.origin}/?room=${roomName}`;
+                    
+                    // Show container and set input value
+                    const linkContainer = document.getElementById(`share-link-container-${fileId}`);
+                    const linkInput = document.getElementById(`share-link-input-${fileId}`);
+                    if (linkContainer && linkInput) {
+                        linkInput.value = shareUrl;
+                        linkContainer.style.display = "block";
+                    }
+
+                    // Copy to clipboard
+                    navigator.clipboard.writeText(shareUrl).then(() => {
+                        const copyBtn = document.getElementById(`copy-btn-${fileId}`);
+                        if (copyBtn) {
+                            const originalText = copyBtn.innerText;
+                            copyBtn.innerText = "Copied!";
+                            copyBtn.style.backgroundColor = "var(--success)";
+                            copyBtn.style.color = "white";
+                            setTimeout(() => {
+                                copyBtn.innerText = originalText;
+                                copyBtn.style.backgroundColor = "";
+                                copyBtn.style.color = "";
+                            }, 2000);
+                        }
+                    }).catch(err => {
+                        console.error('Could not copy link: ', err);
+                    });
                 }
 
                 function addRemoteFile(data) {
@@ -377,6 +463,9 @@
                     item.className = "file-item";
                     item.id = `remote-${data.fileId}`;
                     item.dataset.senderId = data.senderId;
+                    if (data.room) {
+                        item.dataset.room = data.room;
+                    }
                     item.innerHTML = `
                         <div class="file-info" style="flex-grow: 1; margin-right: 1.5rem;">
                             <span class="file-name">${data.name}</span>
@@ -385,16 +474,16 @@
                                 <div class="progress-bar" id="progress-bar-${data.fileId}"></div>
                             </div>
                         </div>
-                        <button class="btn" onclick="startDownload('${data.senderId}', '${data.fileId}', '${data.name}', ${data.size})">Download</button>
+                        <button class="btn" onclick="startDownload('${data.senderId}', '${data.fileId}', '${data.name}', ${data.size}, '${data.room || ''}')">Download</button>
                     `;
                     list.appendChild(item);
                 }
 
-                async function startDownload(senderId, fileId, fileName, fileSize) {
+                async function startDownload(senderId, fileId, fileName, fileSize, room) {
                     // Update UI download state
                     const progressContainer = document.getElementById(`progress-container-${fileId}`);
                     const progressBar = document.getElementById(`progress-bar-${fileId}`);
-                    progressContainer.style.display = "block";
+                    if (progressContainer) progressContainer.style.display = "block";
 
                     const pc = new RTCPeerConnection({
                         iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
@@ -420,14 +509,16 @@
                             a.remove();
                             
                             // Reset state
-                            progressContainer.style.display = "none";
-                            progressBar.style.width = "0%";
+                            if (progressContainer) progressContainer.style.display = "none";
+                            if (progressBar) progressBar.style.width = "0%";
                             receivedChunks = [];
                         } else {
                             receivedChunks.push(event.data);
                             receivedSize += event.data.byteLength;
-                            const percentage = ((receivedSize / fileSize) * 100).toFixed(0);
-                            progressBar.style.width = `${percentage}%`;
+                            if (progressBar) {
+                                const percentage = ((receivedSize / fileSize) * 100).toFixed(0);
+                                progressBar.style.width = `${percentage}%`;
+                            }
                         }
                     };
 
@@ -438,7 +529,8 @@
                                 targetId: senderId,
                                 senderId: myClientId,
                                 fileId: fileId,
-                                candidate: event.candidate
+                                candidate: event.candidate,
+                                room: room || undefined
                             }));
                         }
                     };
@@ -451,7 +543,8 @@
                         targetId: senderId,
                         senderId: myClientId,
                         fileId: fileId,
-                        sdp: pc.localDescription
+                        sdp: pc.localDescription,
+                        room: room || undefined
                     }));
                 }
 
@@ -471,7 +564,8 @@
                                     targetId: data.senderId,
                                     senderId: myClientId,
                                     fileId: data.fileId,
-                                    candidate: event.candidate
+                                    candidate: event.candidate,
+                                    room: data.room || undefined
                                 }));
                             }
                         };
@@ -479,7 +573,9 @@
                         pc.ondatachannel = (event) => {
                             const dataChannel = event.channel;
                             dataChannel.onopen = () => {
-                                const file = localFiles[data.fileId];
+                                const fileWrapper = localFiles[data.fileId];
+                                if (!fileWrapper) return;
+                                const file = fileWrapper.file;
                                 const CHUNK_SIZE = 16384;
                                 const fileReader = new FileReader();
                                 let offset = 0;
@@ -535,7 +631,8 @@
                                 targetId: data.senderId,
                                 senderId: myClientId,
                                 fileId: data.fileId,
-                                sdp: pc.localDescription
+                                sdp: pc.localDescription,
+                                room: data.room || undefined
                             }));
                         }
                     } else if (data.candidate) {
@@ -545,11 +642,13 @@
 
                 function removeRemoteFilesFromPeer(peerId) {
                     const list = document.getElementById("remoteFileList");
-                    const items = list.getElementsByClassName("file-item");
-                    for (let i = items.length - 1; i >= 0; i--) {
-                        const item = items[i];
-                        if (item.dataset.senderId === peerId) {
-                            item.remove();
+                    if (list) {
+                        const items = list.getElementsByClassName("file-item");
+                        for (let i = items.length - 1; i >= 0; i--) {
+                            const item = items[i];
+                            if (item.dataset.senderId === peerId) {
+                                item.remove();
+                            }
                         }
                     }
                 }
@@ -558,20 +657,32 @@
                     if (socket && socket.readyState === WebSocket.OPEN) {
                         socket.send(JSON.stringify({
                             type: "peer_disconnect",
-                            senderId: myClientId
+                            senderId: myClientId,
+                            room: roomParam || undefined
                         }));
                     }
                 });
 
                 function stopSharing(fileId) {
+                    const roomName = localFiles[fileId] ? localFiles[fileId].room : null;
                     delete localFiles[fileId];
                     const element = document.getElementById(`local-${fileId}`);
                     if (element) element.remove();
+                    
                     socket.send(JSON.stringify({
                         type: "stop_sharing",
                         fileId: fileId,
                         senderId: myClientId
                     }));
+
+                    if (roomName) {
+                        socket.send(JSON.stringify({
+                            type: "stop_sharing",
+                            fileId: fileId,
+                            senderId: myClientId,
+                            room: roomName
+                        }));
+                    }
                 }
             </script>
         {% else %}
