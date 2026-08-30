@@ -6,8 +6,13 @@ from django.views.generic import CreateView
 
 class SignUpView(CreateView):
     form_class = UserCreationForm
-    success_url = reverse_lazy('home')
     template_name = 'registration/signup.html'
+
+    def get_success_url(self):
+        next_url = self.request.POST.get('next') or self.request.GET.get('next')
+        if next_url:
+            return next_url
+        return reverse_lazy('home')
 
     def form_valid(self, form):
         # Automatically log the user in after successful registration

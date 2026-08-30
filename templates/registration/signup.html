@@ -109,6 +109,9 @@
         
         <form method="post">
             {% csrf_token %}
+            {% if request.GET.next %}
+                <input type="hidden" name="next" value="{{ request.GET.next }}">
+            {% endif %}
             {% for field in form %}
                 <p>
                     <label for="{{ field.id_for_label }}">{{ field.label }}</label>
@@ -125,7 +128,7 @@
         </form>
 
         <div class="login-link">
-            Already have an account? <a href="{% url 'login' %}">Log In</a>
+            Already have an account? <a href="{% url 'login' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">Log In</a>
         </div>
     </div>
 </body>

@@ -214,25 +214,16 @@
     <div class="container">
         <h1>P2P File Transfer</h1>
         
-        {% if user.is_authenticated or request.GET.room %}
+        {% if user.is_authenticated %}
             <div class="flex-row" style="margin-bottom: 2rem; border-bottom: 1px solid var(--card-border); padding-bottom: 1rem;">
                 <div>
-                    {% if user.is_authenticated %}
-                        <span style="font-size: 0.9rem; color: var(--text-muted);">Signed in as:</span>
-                        <strong style="display: block; font-size: 1.1rem;">{{ user.username }}</strong>
-                    {% else %}
-                        <span style="font-size: 0.9rem; color: var(--text-muted);">Visitor Mode:</span>
-                        <strong style="display: block; font-size: 1.1rem;">Anonymous Downloader</strong>
-                    {% endif %}
+                    <span style="font-size: 0.9rem; color: var(--text-muted);">Signed in as:</span>
+                    <strong style="display: block; font-size: 1.1rem;">{{ user.username }}</strong>
                 </div>
-                {% if user.is_authenticated %}
-                    <form method="post" action="{% url 'logout' %}">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-secondary" style="padding: 0.5rem 1.2rem; font-size: 0.9rem;">Log Out</button>
-                    </form>
-                {% else %}
-                    <a href="{% url 'login' %}" class="btn btn-secondary" style="padding: 0.5rem 1.2rem; font-size: 0.9rem;">Log In</a>
-                {% endif %}
+                <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-secondary" style="padding: 0.5rem 1.2rem; font-size: 0.9rem;">Log Out</button>
+                </form>
             </div>
 
             <div class="transfer-section">
@@ -686,9 +677,15 @@
                 }
             </script>
         {% else %}
-            <p class="subtitle">Please log in or create an account to share files directly between your devices.</p>
-            <a href="{% url 'login' %}" class="btn" style="margin-right: 15px;">Log In</a>
-            <a href="{% url 'signup' %}" class="btn btn-secondary">Sign Up</a>
+            {% if request.GET.room %}
+                <p class="subtitle">You must log in or create an account to access and download this shared file.</p>
+                <a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}" class="btn" style="margin-right: 15px;">Log In</a>
+                <a href="{% url 'signup' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-secondary">Sign Up</a>
+            {% else %}
+                <p class="subtitle">Please log in or create an account to share files directly between your devices.</p>
+                <a href="{% url 'login' %}" class="btn" style="margin-right: 15px;">Log In</a>
+                <a href="{% url 'signup' %}" class="btn btn-secondary">Sign Up</a>
+            {% endif %}
         {% endif %}
     </div>
 </body>

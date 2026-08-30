@@ -97,9 +97,12 @@
 
         <form method="post" action="{% url 'login' %}">
             {% csrf_token %}
+            {% if next or request.GET.next %}
+                <input type="hidden" name="next" value="{{ next|default:request.GET.next }}">
+            {% endif %}
             <div class="form-group">
                 <label for="id_username">Username</label>
-                <input type="text" name="username" autofocus autofocus required id="id_username" placeholder="Enter username">
+                <input type="text" name="username" autofocus required id="id_username" placeholder="Enter username">
             </div>
             <div class="form-group">
                 <label for="id_password">Password</label>
@@ -108,7 +111,7 @@
             <button type="submit">Log In</button>
         </form>
         <div style="text-align: center; margin-top: 1.5rem; font-size: 0.9rem; color: #666666;">
-            Don't have an account? <a href="{% url 'signup' %}" style="color: #4a90e2; text-decoration: none; font-weight: 500;">Sign Up</a>
+            Don't have an account? <a href="{% url 'signup' %}{% if next or request.GET.next %}?next={{ next|default:request.GET.next|urlencode }}{% endif %}" style="color: #4a90e2; text-decoration: none; font-weight: 500;">Sign Up</a>
         </div>
     </div>
 </body>

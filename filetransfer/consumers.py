@@ -6,6 +6,11 @@ class SignalingConsumer(AsyncWebsocketConsumer):
     async def connect(self):
         self.user = self.scope.get("user")
         
+        # Check if the user is authenticated
+        if not self.user or not self.user.is_authenticated:
+            await self.close()
+            return
+
         # Parse query string to check for a room parameter
         query_string = self.scope.get("query_string", b"").decode("utf-8")
         query_params = parse_qs(query_string)
@@ -15,10 +20,6 @@ class SignalingConsumer(AsyncWebsocketConsumer):
         if room_id:
             self.room_group_name = room_id
         else:
-            # Check if the user is authenticated
-            if not self.user or not self.user.is_authenticated:
-                await self.close()
-                return
             self.user_id = self.user.id
             self.room_group_name = f"user_{self.user_id}"
 
